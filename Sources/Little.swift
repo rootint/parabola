@@ -99,7 +99,7 @@ final class Little: NSObject, NSWindowDelegate {
         lights = Lights(window, row: LittleView.bar / 2)
         super.init()
         window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden; window.title = "Parabola"
-        window.isOpaque = false; window.backgroundColor = .clear; window.minSize = NSSize(width: 560, height: 360)
+        window.isOpaque = true; window.backgroundColor = .black; window.minSize = NSSize(width: 560, height: 360)
         window.isReleasedWhenClosed = false; window.delegate = self; window.contentView = view
         window.hidesOnDeactivate = false; window.isExcludedFromWindowsMenu = false
         lights.moved = { [weak self] in self?.placeLights() }
@@ -144,13 +144,13 @@ final class LittleView: FlippedView, PageHost {
     var didLayout: () -> Void = {}, openIn: (Space) -> Void = { _ in }
     var lightsEnd: CGFloat = 73 { didSet { if lightsEnd != oldValue { needsLayout = true } } }
     private let browser: Browser
-    private let tint = NSView(), glass = NSVisualEffectView(), loading = LoadingBar(), address = AddressPill(), open = OpenButton()
+    private let glass: Glass, loading = LoadingBar(), address = AddressPill(), open = OpenButton()
     private lazy var back = IconButton("arrow.left", "Back") { [unowned self] in page?.webView?.goBack() }
     private lazy var cross = IconButton("xmark", "Close Peek", size: 13) { [unowned self] in close() }
     private lazy var link = IconButton("link", "Copy URL", size: 13) { NSApp.sendAction(#selector(App.copyURL), to: nil, from: nil) }
 
     init(_ browser: Browser, card: Bool = false) {
-        self.browser = browser; self.card = card; command = CommandBar(browser)
+        self.browser = browser; self.card = card; command = CommandBar(browser); glass = Glass(shade: browser.kind == .secret ? 0.78 : 0.45)
         super.init(frame: .zero)
         if card {
             dress(self, radius: 12)
@@ -160,11 +160,9 @@ final class LittleView: FlippedView, PageHost {
                 if u.kind == "web", let page { page.load(delegate: browser).load(URLRequest(url: u)) } else { browser.open(u) }
             }
         }
-        glass.material = .hudWindow; glass.blendingMode = .behindWindow; glass.state = .active
-        tint.wantsLayer = true; tint.layer?.backgroundColor = NSColor(white: 0, alpha: browser.kind == .secret ? 0.78 : 0.45).cgColor
         content.wantsLayer = true; content.layer?.cornerRadius = Style.contentRadius; content.layer?.cornerCurve = .continuous
         content.layer?.masksToBounds = true; content.layer?.backgroundColor = Style.emptyPage.cgColor
-        (card ? [cross] : [glass, tint]).forEach(addSubview)
+        (card ? [cross] : [glass]).forEach(addSubview)
         [content, back, address, link, open, loading, finder, fill, save, ask, toast, zoomPill, command].forEach(addSubview)
         address.clicked = { [unowned self] in command.show(newTab: page == nil) }
         open.clicked = { [unowned self] in openIn(browser.space) }
@@ -205,7 +203,7 @@ final class LittleView: FlippedView, PageHost {
     override func layout() {
         super.layout()
         if !card, safeAreaInsets.top != 0 { additionalSafeAreaInsets.top -= safeAreaInsets.top }       // see RootView
-        glass.frame = bounds; tint.frame = bounds; command.frame = bounds
+        glass.frame = bounds; command.frame = bounds
         let w = bounds.width, g = card ? 8 : Style.gutter, mid = Self.bar / 2, left = card ? g + 28 : lightsEnd + 12
         cross.frame = NSRect(x: g, y: mid - 14, width: 28, height: 28)
         let area = NSRect(x: g, y: Self.bar, width: w - 2 * g, height: max(0, bounds.height - Self.bar - g))

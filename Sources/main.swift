@@ -15,7 +15,7 @@ final class RootView: FlippedView, PageHost {
     let toast = Toast(), zoomPill = Toast(centered: true), finder = FindBar(), switcher = Switcher(), loading = LoadingBar(), fill = FillMenu(), save = SaveCard(), ask = AskCard()
     private let card: LittleView, shade = PeekShade()
     private var closing: (() -> Void)?           // finishes a peek that is fading out
-    private let tint = NSView(), glass = NSVisualEffectView()
+    private let glass: Glass
     private(set) var collapsed = false
     private var shown: CGFloat = 1              // 1 when the sidebar is fully out, 0 when hidden
     private var slide: (link: CADisplayLink, from: CGFloat, start: CFTimeInterval)?
@@ -27,13 +27,11 @@ final class RootView: FlippedView, PageHost {
     var page: Tab? { browser.selected }
     var front: PageHost { card.page != nil && closing == nil ? card : self }
     init(_ browser: Browser) {
-        self.browser = browser; sidebar = Sidebar(browser); command = CommandBar(browser); card = LittleView(browser, card: true)
+        self.browser = browser; sidebar = Sidebar(browser); command = CommandBar(browser); card = LittleView(browser, card: true); glass = Glass(shade: browser.kind == .secret ? 0.78 : 0.45)
         super.init(frame: .zero)
-        glass.material = .hudWindow; glass.blendingMode = .behindWindow; glass.state = .active
-        tint.wantsLayer = true; tint.layer?.backgroundColor = NSColor(white: 0, alpha: browser.kind == .secret ? 0.78 : 0.45).cgColor
         content.wantsLayer = true; content.layer?.cornerRadius = Style.contentRadius; content.layer?.cornerCurve = .continuous
         content.layer?.masksToBounds = true; content.layer?.backgroundColor = Style.emptyPage.cgColor
-        [glass, tint, content, sidebar, handle, loading, finder, fill, save, ask, shade, card, toast, zoomPill, command, switcher].forEach(addSubview)
+        [glass, content, sidebar, handle, loading, finder, fill, save, ask, shade, card, toast, zoomPill, command, switcher].forEach(addSubview)
         card.isHidden = true; card.close = { [unowned self] in closePeek() }; card.openIn = { [unowned self] in keepPeek(in: $0) }
         shade.clicked = { [unowned self] in closePeek() }
         switcher.clicked = { [unowned self] in switchToPicked() }
@@ -49,7 +47,7 @@ final class RootView: FlippedView, PageHost {
         super.layout()
         // Nothing needs to avoid the invisible title bar. Left alone, the docked Web Inspector leaves an empty strip inside itself. See also MainWindow.
         if safeAreaInsets.top != 0 { additionalSafeAreaInsets.top -= safeAreaInsets.top }
-        glass.frame = bounds; tint.frame = bounds; command.frame = bounds
+        glass.frame = bounds; command.frame = bounds
         let w = CGFloat(max(Style.minSidebar, browser.sidebarWidth)), g = Style.gutter
         let x = ((g + (w - g) * shown) * 2).rounded() / 2, height = bounds.height - 2 * g
         // The page's right edge never moves. Only its left edge follows the sidebar.

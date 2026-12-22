@@ -37,6 +37,8 @@ final class Tab: NSObject {
     weak var browser: Browser?
 
     init(id: UUID = UUID(), url: URL, title: String? = nil, pinned: Bool = false, home: URL? = nil) {
+        // Extension pages saved before Extensions.scheme changed.
+        let url = url.scheme == "webkit-extension" ? URL(string: Extensions.scheme + url.absoluteString.dropFirst("webkit-extension".count)) ?? url : url
         self.id = id; self.url = url; self.title = title ?? url.shortHost; self.pinned = pinned
         self.home = home ?? (pinned ? url : nil)
         super.init()
@@ -140,7 +142,7 @@ extension URL {
         return c?.url
     }
     /// Pages of Parabola itself and of extensions need web views set up differently from websites.
-    var kind: String { ["webkit-extension", "parabola"].contains(scheme) ? scheme! : "web" }
+    var kind: String { [Extensions.scheme, "parabola"].contains(scheme) ? scheme! : "web" }
 
     /// Turns what was typed into an address, or a search if it doesn't look like one.
     static func typed(_ text: String) -> URL? {

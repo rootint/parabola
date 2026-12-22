@@ -21,6 +21,10 @@ final class Extensions: NSObject, ObservableObject, WKWebExtensionControllerDele
     func focused(_ b: Browser) { browser = b; if !windows.isEmpty { controller.didFocusWindow(b) } }
     var anchor: () -> NSView? = { nil }          // where popups point
 
+    /// Extensions tell Safari from Chrome by this address. With WebKit's own "webkit-extension", uBlock took Parabola for Chrome,
+    /// added rules that WebKit can't keep, and so had all its rules compiled again at every launch: 10 seconds and over 1 GB.
+    static let scheme = "safari-web-extension"
+
     private static let startOn = ["net.raymondhill.uBlock-Origin-Lite.Extension", "app.jeurissen.auto-hd-fps-for-youtube.Extension"]
     private var on: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: "extensionsOn") ?? Extensions.startOn) }
@@ -33,6 +37,7 @@ final class Extensions: NSObject, ObservableObject, WKWebExtensionControllerDele
     func start(_ browser: Browser) async {
         self.browser = browser; windows.append(browser)
         controller.delegate = self
+        WKWebExtension.MatchPattern.registerCustomURLScheme(Extensions.scheme)
         await scan()
     }
 
@@ -75,7 +80,7 @@ final class Extensions: NSObject, ObservableObject, WKWebExtensionControllerDele
         let c = WKWebExtensionContext(for: source)
         // Fixed names, so an extension finds its saved settings again next time.
         c.uniqueIdentifier = id
-        c.baseURL = URL(string: "webkit-extension://" + id.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined() + "/")!
+        c.baseURL = URL(string: Extensions.scheme + "://" + id.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined() + "/")!
         c.isInspectable = true
         // In private windows only blockers run.
         c.hasAccessToPrivateData = source.requestedPermissions.contains(.declarativeNetRequest)
@@ -87,7 +92,7 @@ final class Extensions: NSObject, ObservableObject, WKWebExtensionControllerDele
 
     /// An extension's own pages, such as its settings, need its own configuration.
     func configuration(for url: URL) -> WKWebViewConfiguration? {
-        url.scheme == "webkit-extension" ? controller.extensionContext(for: url)?.webViewConfiguration : nil
+        url.scheme == Extensions.scheme ? controller.extensionContext(for: url)?.webViewConfiguration : nil
     }
 
     func handles(_ e: NSEvent) -> Bool { running.contains { $0.webExtension.hasCommands && $0.performCommand(for: e) } }

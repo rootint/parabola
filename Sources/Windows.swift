@@ -25,7 +25,8 @@ final class BrowserWindow: NSObject, NSWindowDelegate {
         super.init()
         window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden
         window.title = kind == .main ? "Parabola" : kind == .plain ? "Parabola Window" : "Private Window"
-        window.isOpaque = false; window.backgroundColor = .clear; window.minSize = NSSize(width: 640, height: 420)
+        // Opaque: a see-through window is blended with everything behind it on every change, at over 1 W. See also Glass.
+        window.isOpaque = true; window.backgroundColor = .black; window.minSize = NSSize(width: 640, height: 420)
         window.isReleasedWhenClosed = false; window.delegate = self; window.contentView = root
         lights.moved = { [weak self] in self?.placeLights() }
         if kind == .main { window.center(); window.setFrameAutosaveName("main") } else { place(beside: other?.window) }
