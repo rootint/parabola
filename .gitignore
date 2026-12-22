@@ -1,0 +1,30 @@
+# Built by build.sh
+*.app/
+*.iconset/
+.build/
+*.o
+*.dSYM/
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+.zed/
+xcuserdata/
+*.swp
+
+# Arc's icon belongs to its makers
+Artwork/AppIcon (Arc).icns
+
+# Your data. Parabola keeps it in ~/Library/Application Support/Parabola, so these only matter if a copy ends up here.
+state*.json
+passwords*.json
+passwords*.csv
+*.sqlite*
+Backups/
+Sessions/
+*.log
+.env*
+*.pem
+*.p12
+*.key
