@@ -93,7 +93,7 @@ final class FindBar: FlippedView, NSTextFieldDelegate {
     }
 }
 
-/// The ⌃⇥ switcher: recent tabs first, chosen when the keys are released. A quick tap switches without showing it.
+/// The ⌃⇥ switcher: recent tabs first, chosen when the keys are released, or with a click. A quick tap switches without showing it.
 final class Switcher: FlippedView {
     private(set) var tabs: [Tab] = []
     private var index = 0
@@ -101,13 +101,14 @@ final class Switcher: FlippedView {
     private var reveal: DispatchWorkItem?
     private(set) var held: NSEvent.ModifierFlags = []
     private let size = NSSize(width: 132, height: 96)
+    var clicked: () -> Void = {}, shown: (Bool) -> Void = { _ in }
     var picked: Tab? { tabs.indices.contains(index) ? tabs[index] : nil }
     override init(frame: NSRect) { super.init(frame: frame); dress(self, radius: 16); isHidden = true }
     required init?(coder: NSCoder) { fatalError() }
 
     func open(_ list: [Tab], held: NSEvent.ModifierFlags) {
         tabs = list; index = 0; self.held = held; active = true
-        let show = DispatchWorkItem { [weak self] in self?.isHidden = false }
+        let show = DispatchWorkItem { [weak self] in self?.isHidden = false; self?.shown(true) }
         reveal = show; DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: show)
         subviews.forEach { $0.removeFromSuperview() }
         for (i, t) in list.enumerated() {
@@ -123,10 +124,30 @@ final class Switcher: FlippedView {
     }
     func step(_ by: Int) {
         guard !tabs.isEmpty else { return }
-        index = (index + by + tabs.count) % tabs.count
+        pick((index + by + tabs.count) % tabs.count)
+    }
+    private func pick(_ n: Int) {
+        index = n
         for (i, v) in subviews.enumerated() { v.layer?.backgroundColor = i == index ? Style.current.cgColor : nil }
     }
-    func close() { reveal?.cancel(); active = false; isHidden = true; tabs = [] }
+    func close() { reveal?.cancel(); active = false; if !isHidden { isHidden = true; shown(false) }; tabs = [] }
+
+    // MARK: Mouse
+
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func hitTest(_ p: NSPoint) -> NSView? { !isHidden && frame.contains(p) ? self : nil }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    private func tile(_ e: NSEvent) -> Int? { let p = convert(e.locationInWindow, from: nil); return subviews.firstIndex { $0.frame.contains(p) } }
+    /// Only a moving pointer picks. One that merely lies where the switcher appears doesn't.
+    override func mouseMoved(with event: NSEvent) { NSCursor.arrow.set(); if let i = tile(event), i != index { pick(i) } }
+    override func mouseDown(with event: NSEvent) { if let i = tile(event) { pick(i); clicked() } }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// With ⌃ held, macOS makes a click a right-click.
+    override func rightMouseDown(with event: NSEvent) { mouseDown(with: event) }
     func place(in b: NSRect) {
         let w = CGFloat(tabs.count) * size.width + 20, h = size.height + 20
         frame = NSRect(x: (b.width - w) / 2, y: (b.height - h) / 2, width: w, height: h)

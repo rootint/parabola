@@ -378,7 +378,7 @@ final class Sidebar: FlippedView, NSPopoverDelegate {
 
 private final class AddressBox: HoverView {
     var clicked: () -> Void = {}
-    let controls = IconButton("slider.horizontal.2.square", "Site Settings", size: 14) {}
+    let controls = IconButton("slider.horizontal.2.square", "Site Settings", size: 18) {}
     /// Only websites have settings; the history page doesn't.
     var isSite = false { didSet { controls.isHidden = !isSite; needsLayout = true } }
     /// The button stays while its popover is open.

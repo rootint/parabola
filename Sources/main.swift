@@ -36,6 +36,11 @@ final class RootView: FlippedView, PageHost {
         [glass, tint, content, sidebar, handle, loading, finder, fill, save, ask, shade, card, toast, zoomPill, command, switcher].forEach(addSubview)
         card.isHidden = true; card.close = { [unowned self] in closePeek() }; card.openIn = { [unowned self] in keepPeek(in: $0) }
         shade.clicked = { [unowned self] in closePeek() }
+        switcher.clicked = { [unowned self] in switchToPicked() }
+        switcher.shown = { [unowned self] on in
+            let t = self.browser.selected
+            t?.webView?.ignorePointer(on || t?.over != nil); t?.over?.webView?.ignorePointer(on)
+        }
         handle.dragged = { [unowned self] x in browser.sidebarWidth = min(Style.maxSidebar, max(Style.minSidebar, x)); needsLayout = true }
         handle.ended = { browser.save() }
     }
@@ -60,6 +65,8 @@ final class RootView: FlippedView, PageHost {
         finder.place(in: page); save.place(in: page); ask.place(in: page); toast.place(in: page); zoomPill.place(in: page); switcher.place(in: bounds)
         didLayout()
     }
+
+    func switchToPicked() { let t = switcher.picked; switcher.close(); if let t { browser.select(t) } }
 
     func toggleSidebar() {
         collapsed.toggle()
@@ -298,7 +305,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func handle(_ e: NSEvent) -> Bool {
         let switcher = root.switcher, host = host
         if e.type == .flagsChanged {
-            if switcher.active, !e.modifierFlags.isSuperset(of: switcher.held) { let t = switcher.picked; switcher.close(); if let t { browser.select(t) } }
+            if switcher.active, !e.modifierFlags.isSuperset(of: switcher.held) { root.switchToPicked() }
             return false
         }
         guard let w = e.window, w === window || w === keyLittle?.window, w.attachedSheet == nil else { return false }
