@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 final class SettingsPage: ObservableObject {
-    enum Page { case general, shortcuts, passwords, extensions }
+    enum Page { case general, shortcuts, passwords, extensions, health }
     static let shared = SettingsPage()
     @Published var page = Page.general
 }
@@ -15,6 +15,7 @@ struct SettingsView: View {
             ShortcutSettings().tabItem { Text("Shortcuts") }.tag(SettingsPage.Page.shortcuts)
             PasswordSettings().tabItem { Text("Passwords") }.tag(SettingsPage.Page.passwords)
             ExtensionSettings().tabItem { Text("Extensions") }.tag(SettingsPage.Page.extensions)
+            HealthSettings().tabItem { Text("Health") }.tag(SettingsPage.Page.health)
         }.padding(12).frame(minWidth: 520, minHeight: 440)
     }
 }
@@ -195,4 +196,41 @@ struct ShortcutSettings: View {
         }
     }
     private func stop() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil; recording = nil }
+}
+
+struct HealthSettings: View {
+    @ObservedObject private var health = Health.shared
+    @AppStorage(Health.on) private var on = true
+    @State private var copied = false
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    Toggle("Record how Parabola is doing", isOn: $on)
+                    if on { LabeledContent("Right now", value: health.now.map { "\(Int($0.cpu.rounded()))% CPU, \(Int($0.gpu.rounded()))% GPU, \(Memory.text($0.memory))" } ?? "Measuring…") }
+                } footer: {
+                    Text("Notes CPU, GPU and memory use, freezes and crashes. It keeps site names for seven days, only on this Mac, and leaves out private windows.")
+                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Section("Problems in the last seven days") {
+                    if health.problems.isEmpty { Text("Nothing unusual so far.").foregroundStyle(.secondary) }
+                    ForEach(health.problems.prefix(100)) { e in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(e.who).fontWeight(.medium) + Text(" " + e.what + (e.seconds >= 10 && !e.detail.isEmpty ? " for \(length(e.seconds))" : ""))
+                            Spacer()
+                            Text(e.at.formatted(.dateTime.weekday(.abbreviated).hour().minute())).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                }
+            }.formStyle(.grouped)
+            HStack {
+                Button(copied ? "Copied" : "Copy Report") {
+                    health.report { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string); copied = true; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false } }
+                }
+                Spacer()
+                Button("Clear") { health.clear() }
+            }.padding(16)
+        }.onChange(of: on) { health.apply() }
+    }
+    private func length(_ s: Double) -> String { s < 90 ? "\(Int(s)) seconds" : "\(Int((s / 60).rounded())) minutes" }
 }

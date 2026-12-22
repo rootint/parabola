@@ -384,6 +384,7 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
 
     /// The page crashed, or macOS needed its memory. One that isn't on screen can wait until it's opened.
     func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+        if let t = tab(for: view) { Health.shared.note(t, "crashed") }
         guard let t = tab(for: view), !isOnScreen(t) else { view.reload(); return }
         if let o = t.over { t.over = nil; dropLoose(o) }
         rest(t)

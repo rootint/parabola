@@ -54,7 +54,7 @@ final class Memory: NSObject, ObservableObject, WKScriptMessageHandler {
         // Oldest first.
         var list = Array(hidden.dropFirst(Memory.recent).filter { $0.busy == nil }.reversed())
         var total = size.values.reduce(0, +), freed = 0
-        func unload(_ t: Tab) { let s = size[ObjectIdentifier(t)] ?? 0; total -= s; freed += s; t.browser?.rest(t) }
+        func unload(_ t: Tab) { let s = size[ObjectIdentifier(t)] ?? 0; total -= s; freed += s; Health.shared.note(t, "was unloaded, which freed " + Memory.text(s), problem: false); t.browser?.rest(t) }
         let after = set.double(forKey: Memory.hours) * 3600
         list.removeAll { t in
             let idle = now.timeIntervalSince(t.seen)

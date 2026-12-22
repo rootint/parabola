@@ -215,12 +215,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [unowned self] in handle($0) ? nil : $0 }
         Extensions.shared.anchor = { [unowned self] in root.collapsed ? root.content : root.sidebar.controls }
         Memory.shared.browsers = { [unowned self] in [main.browser] + sides.map(\.browser) }; Memory.shared.start()
+        Health.shared.browsers = Memory.shared.browsers; Health.shared.start()
         Scripts.shared.reload()
         let first = browser.restore()
         Task { @MainActor in
             await Extensions.shared.start(browser)
             if browser.selected == nil { browser.select(first) }
-            ready = true; let links = waiting; waiting = []; openLinks(links)
+            ready = true; let links = waiting; waiting = []; openLinks(links); Health.shared.opened()
             if let p = browser.problem { tell(p) }
         }
         // Started by a link: only its little window shows, over whatever you were doing.
@@ -260,7 +261,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         DispatchQueue.main.async { w.window.contentView = nil }
     }
 
-    func applicationWillTerminate(_ n: Notification) { main?.browser.saveNow(wait: true) }
+    func applicationWillTerminate(_ n: Notification) { main?.browser.saveNow(wait: true); Health.shared.stop() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { (hasVisibleWindows ? front : main).window.makeKeyAndOrderFront(nil); return true }
 
     // MARK: Little windows
