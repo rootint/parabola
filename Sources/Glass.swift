@@ -24,15 +24,24 @@ final class Glass: NSView {
         guard let window else { return }
         func on(_ c: NotificationCenter, _ n: Notification.Name, _ o: Any?, _ f: @escaping (Glass) -> Void) { watching.append(c.addObserver(forName: n, object: o, queue: .main) { [weak self] _ in self.map(f) }) }
         on(.default, NSWindow.didMoveNotification, window) { $0.place() }
-        for n in [NSWindow.didChangeScreenNotification, NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] { on(.default, n, window) { $0.refresh() } }
-        on(.default, NSApplication.didChangeScreenParametersNotification, nil) { $0.refresh() }
+        for n in [NSWindow.didChangeScreenNotification, NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] { on(.default, n, window) { $0.refreshSoon() } }
+        on(.default, NSApplication.didChangeScreenParametersNotification, nil) { $0.refreshSoon() }
         // Nothing announces a new wallpaper, but changing it means leaving Parabola or its space.
-        on(.default, NSApplication.didBecomeActiveNotification, nil) { $0.refresh() }
+        on(.default, NSApplication.didBecomeActiveNotification, nil) { $0.refreshSoon() }
         let w = NSWorkspace.shared.notificationCenter
-        on(w, NSWorkspace.activeSpaceDidChangeNotification, nil) { $0.refresh() }
-        on(w, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, nil) { $0.refresh() }
+        on(w, NSWorkspace.activeSpaceDidChangeNotification, nil) { $0.refreshSoon() }
+        on(w, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, nil) { $0.refreshSoon() }
         refresh()
     }
+
+    /// macOS can announce a changed screen 100 times a second, such as while its brightness adjusts, and each look at the wallpaper
+    /// waits several milliseconds for another process. So many announcements lead to one look.
+    private func refreshSoon() {
+        guard !due else { return }
+        due = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.due = false; self?.refresh() }
+    }
+    private var due = false
 
     func refresh() {
         // In full screen there is no desktop behind the window.

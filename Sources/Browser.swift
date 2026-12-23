@@ -39,6 +39,8 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
     private var recent: [UUID] = []
     var sidebarWidth: Double = 212
     weak var window: NSWindow?
+    /// The page that last asked to open another app. See openApp.
+    var refused: (view: ObjectIdentifier, page: URL?)?
     private var extensions: WKWebExtensionController { Extensions.shared.controller }
     var listChanged: () -> Void = {}
     var moved: (Tab) -> Void = { _ in }          // like listChanged, but worth animating
@@ -393,6 +395,7 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if action.shouldPerformDownload { return decisionHandler(.download) }
         guard let url = action.request.url else { return decisionHandler(.allow) }
+        if Apps.owns(url) { openApp(url, from: view, action); return decisionHandler(.cancel) }
         if action.navigationType == .linkActivated, action.modifierFlags.intersection(Shortcut.mask) == .shift, ["http", "https"].contains(url.scheme) {
             peek(url, from: view); return decisionHandler(.cancel)          // where the script doesn't run, such as the history page
         }
@@ -401,9 +404,6 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
         }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {
             open(url, background: true); return decisionHandler(.cancel)
-        }
-        if action.navigationType == .linkActivated, let s = url.scheme, ["mailto", "tel", "facetime"].contains(s) {
-            NSWorkspace.shared.open(url); return decisionHandler(.cancel)
         }
         decisionHandler(.allow)
     }

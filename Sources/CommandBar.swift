@@ -89,7 +89,7 @@ final class CommandBar: FlippedView, NSTextFieldDelegate {
         case .search(let s): go(.search(s))
         }
     }
-    private func go(_ u: URL) { if let opens { opens(u) } else if newTab { browser.open(u) } else { browser.navigate(u) } }
+    private func go(_ u: URL) { if Apps.owns(u), Apps.name(for: u) != nil { Apps.launch(u) } else if let opens { opens(u) } else if newTab { browser.open(u) } else { browser.navigate(u) } }
 
     // MARK: Typing
 

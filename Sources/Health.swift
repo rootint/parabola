@@ -74,16 +74,23 @@ final class Health: ObservableObject {
     }
 
     // Times each turn of the main run loop. That needs no timer of its own, and costs well under a microsecond.
-    private var observer: CFRunLoopObserver?, turn: UInt64 = 0, freezes: [Double] = []
+    private var observer: CFRunLoopObserver?, turn: UInt64 = 0, freezes: [(at: Date, seconds: Double, site: String?)] = []
     private func watchFreezes() {
         turn = 0
         let o = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.allActivities.rawValue, true, 0) { [weak self] _, a in
             guard let self else { return }
             let t = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-            if turn > 0, t - turn > 250_000_000 { freezes.append(Double(t - turn) / 1e9) }
+            if turn > 0, t - turn > 250_000_000 { let s = Double(t - turn) / 1e9; freezes.append((Date().addingTimeInterval(-s), s, front())) }
             turn = a == .beforeWaiting ? 0 : t
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes); observer = o
+    }
+
+    /// What was in front, for a freeze.
+    private func front() -> String? {
+        guard NSApp.isActive else { return "while another app was in front" }
+        guard let b = NSApp.orderedWindows.lazy.compactMap({ w in self.browsers().first { $0.window === w } }).first, b.kind != .secret, let t = b.selected else { return nil }
+        return "with \(Health.site(t.url)) open"
     }
 
     // MARK: Measuring
@@ -102,9 +109,8 @@ final class Health: ObservableObject {
                 return Page(pid: p, site: Health.site(t.url), seen: b.isOnScreen(t) && w?.occlusionState.contains(.visible) == true, secret: b.kind == .secret)
             } }
             let f = freezes; freezes = []
-            if let long = f.max() {
-                let site = NSApp.keyWindow.flatMap { w in browsers().first { $0.window === w } }.flatMap { $0.kind == .secret ? nil : $0.selected }.map { Health.site($0.url) }
-                add(Event(at: Date().addingTimeInterval(-long), seconds: long, who: "Parabola", what: "froze for \(String(format: "%.1f", long)) s" + (f.count > 1 ? ", \(f.count) times in a row" : "") + (site.map { " with \($0) open" } ?? "")))
+            if let long = f.max(by: { $0.seconds < $1.seconds }) {
+                add(Event(at: long.at, seconds: long.seconds, who: "Parabola", what: "froze for \(String(format: "%.1f", long.seconds)) s" + (f.count > 1 ? ", \(f.count) times in a row" : "") + (long.site.map { " " + $0 } ?? "")))
             }
             let heat = ProcessInfo.processInfo.thermalState.rawValue
             queue.async { self.measure(pages, heat) }
