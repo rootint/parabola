@@ -70,6 +70,9 @@ final class Sidebar: FlippedView, NSPopoverDelegate {
         favorites.reload(); glide()
     }
 
+    /// Brings the shown tab into view in the list. A space that isn't on screen yet gets there before it slides in.
+    func reveal() { if let t = browser.selected { page.reveal(t, animated: !page.isHidden) } }
+
     // MARK: Spaces
 
     private var pages: [SpacePage] = []

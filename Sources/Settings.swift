@@ -24,6 +24,7 @@ struct GeneralSettings: View {
     @AppStorage(Little.linksInTab) private var inTab = false
     @State private var isDefault = false
     @State private var problem = ""
+    @AppStorage(Tab.smoothPages) private var smooth = false
     @AppStorage(Memory.hours) private var hours = 2.0
     @AppStorage(Memory.limit) private var limit = 8.0
     @AppStorage(Memory.large) private var large = true
@@ -35,6 +36,12 @@ struct GeneralSettings: View {
             }
             if !problem.isEmpty { Text(problem).foregroundStyle(.secondary) }
             Picker("Open links from other apps in", selection: $inTab) { Text("A little window").tag(false); Text("A new tab").tag(true) }
+            Section {
+                Toggle("Smoother page animations (120 fps)", isOn: $smooth)
+            } footer: {
+                Text("For screens faster than 60 Hz. Animated pages use more power. Pages that are already open change when you close and reopen them.")
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
             Section {
                 Picker("Unload tabs not opened for", selection: $hours) {
                     Text("30 minutes").tag(0.5); Text("1 hour").tag(1.0)

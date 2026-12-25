@@ -74,7 +74,7 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
                 if t.favorite { favorites.append(t) } else if t.pinned { home.pins.append(t) } else { home.tabs.append(t) }
             }
             sidebarWidth = saved.sidebarWidth
-            closed = saved.closed ?? []
+            closed = saved.closed ?? []; recent = saved.recent ?? []
         } else {
             for (name, link) in [("YouTube", "https://www.youtube.com/"), ("GitHub", "https://github.com/"),
                                  ("Hacker News", "https://news.ycombinator.com/"), ("Wikipedia", "https://en.wikipedia.org/wiki/Main_Page")] {
@@ -114,7 +114,7 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
         if wait { wandered.formUnion(everywhere.filter { $0.webView != nil }.map(\.id)) }
         let state = SavedState(tabs: everywhere.map(saved), selected: selected?.id, sidebarWidth: sidebarWidth,
                                spaces: spaces.map { SavedSpace(id: $0.id, name: $0.name, icon: $0.icon, last: $0.last) }, space: space.id,
-                               closed: closed.suffix(100) + elsewhere())
+                               closed: closed.suffix(100) + elsewhere(), recent: Array(recent.prefix(100)))
         var sessions: [UUID: (url: String, state: Data)] = [:]
         for t in everywhere where wandered.contains(t.id) {
             if let v = t.webView, t.url.kind == "web", v.url == t.url, let d = v.interactionState as? Data, d.count < 2_000_000 { sessions[t.id] = (t.url.absoluteString, d) }
@@ -197,17 +197,21 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
     func close(_ t: Tab) {
         if isLoose(t) { return closeLoose(t) }
         let wasSelected = t === selected
+        recent.removeAll { $0 == t.id }
         if t.pinned {
             t.unload()
-            if wasSelected { select(tabs.first) }
+            if wasSelected { select(latest ?? tabs.first) }
         } else if let s = home(of: t), let i = s.tabs.firstIndex(where: { $0 === t }) {
             closed.append(saved(t))
             t.onChange = nil; t.unload()
             s.tabs.remove(at: i); extensions.didCloseTab(t, windowIsClosing: false); listChanged()
-            if wasSelected { select(i < tabs.count ? tabs[i] : tabs.last) }
+            if wasSelected { select(latest ?? (i < tabs.count ? tabs[i] : tabs.last)) }
         }
         save()
     }
+
+    /// The tab used last, among those in this space and the favorites.
+    private var latest: Tab? { byRecency(all).first { recent.contains($0.id) } }
 
     /// Whether a window shows it. Pages in little windows and peeks always count.
     func isOnScreen(_ t: Tab) -> Bool { t === selected || isLoose(t) }

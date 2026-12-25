@@ -50,6 +50,28 @@ final class SpacePage: FlippedView, NSTableViewDataSource, NSTableViewDelegate {
         name.frame = NSRect(x: Style.titleX, y: 6, width: bounds.width - 16 - Style.titleX, height: 17)
         scroll.frame = NSRect(x: 0, y: listY, width: bounds.width, height: max(0, bounds.height - listY))
         table.tableColumns[0].width = bounds.width
+        if let t = awaited, scroll.frame.height > 0 { awaited = nil; reveal(t, animated: false) }
+    }
+    private weak var awaited: Tab?        // to be scrolled to once the list has a size
+
+    /// Scrolls the list to the tab. One that's partly in view moves just enough; any other lands in the middle.
+    func reveal(_ t: Tab, animated: Bool) {
+        guard row(of: t) != nil else { return }
+        guard scroll.frame.height > 0 else { awaited = t; return }
+        table.layoutSubtreeIfNeeded()
+        guard let i = row(of: t), i < table.numberOfRows else { return }
+        let r = table.rect(ofRow: i), clip = scroll.contentView, now = clip.bounds
+        guard r.minY < now.minY || r.maxY > now.maxY else { return }
+        var y = r.midY - now.height / 2
+        if r.maxY > now.minY, r.minY < now.minY { y = r.minY } else if r.minY < now.maxY, r.maxY > now.maxY { y = r.maxY - now.height }
+        let to = NSPoint(x: now.minX, y: max(0, min(y, table.frame.height - now.height)).rounded())
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, window?.occlusionState.contains(.visible) == true else {
+            clip.scroll(to: to); return scroll.reflectScrolledClipView(clip)
+        }
+        NSAnimationContext.runAnimationGroup({ c in
+            c.duration = 0.25; c.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            clip.animator().setBoundsOrigin(to)
+        }, completionHandler: { [weak scroll] in if let scroll { scroll.reflectScrolledClipView(scroll.contentView) } })
     }
     override func menu(for e: NSEvent) -> NSMenu? { spaces && convert(e.locationInWindow, from: nil).y < listY ? sidebar.menu(for: space) : nil }
 

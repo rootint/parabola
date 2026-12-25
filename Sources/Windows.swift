@@ -46,7 +46,7 @@ final class BrowserWindow: NSObject, NSWindowDelegate {
     /// The model tells the views what changed.
     private func connect() {
         browser.listChanged = { [weak self] in self?.root.sidebar.reloadList() }
-        browser.spaceChanged = { [weak self] in self?.root.sidebar.refresh(); self?.root.sidebar.slideToSpace() }
+        browser.spaceChanged = { [weak self] in self?.root.sidebar.refresh(); self?.root.sidebar.reveal(); self?.root.sidebar.slideToSpace() }
         browser.moved = { [weak self] in self?.root.sidebar.animateMove(of: $0) }
         browser.tabChanged = { [weak self] t in
             guard let self else { return }
@@ -57,7 +57,7 @@ final class BrowserWindow: NSObject, NSWindowDelegate {
         }
         browser.selectionChanged = { [weak self] in
             guard let self else { return }
-            root.finder.hide(); root.fill.hide(); root.save.tabChanged(to: browser.selected); root.ask.show(browser.selected); root.showPage(browser.selected); root.sidebar.refresh()
+            root.finder.hide(); root.fill.hide(); root.save.tabChanged(to: browser.selected); root.ask.show(browser.selected); root.showPage(browser.selected); root.sidebar.refresh(); root.sidebar.reveal()
         }
         browser.peeked = { [weak self] in self?.root.showPeek(animated: true) }
         browser.showLoose = { [weak self] t, size in

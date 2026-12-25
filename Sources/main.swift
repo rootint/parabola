@@ -198,7 +198,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var browser: Browser { front.browser }
     var root: RootView { front.root }
     var window: NSWindow { front.window }
-    private var settings: NSWindow?
+    private var settings: NSWindow?, settingsFrame: NSRect?, settingsClosed: NSObjectProtocol?
     private var items: [(Command, NSMenuItem)] = []
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -249,6 +249,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func newWindow() { open(.plain) }
     @objc func newPrivate() { open(.secret) }
+    /// Right-clicking the Dock icon. macOS adds the open windows and Quit itself.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let m = NSMenu()
+        for id in ["newWindow", "newPrivate"] { if let c = Command.all.first(where: { $0.id == id }) { m.addItem(withTitle: c.title, action: c.action, keyEquivalent: "").target = self } }
+        return m
+    }
     func cameForward(_ w: BrowserWindow) { recent = w; Extensions.shared.focused(w.browser) }
     func closing(_ w: BrowserWindow) {
         littles.filter { $0.browser === w.browser }.forEach { $0.window.close() }
@@ -425,7 +431,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if settings == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             w.title = "Settings"; w.setContentSize(NSSize(width: 684, height: 650)); w.isReleasedWhenClosed = false; w.center()
+            if let f = settingsFrame { w.setFrame(f, display: false) }
             settings = w
+            // A closed window that stays alive keeps refreshing its pages, and SwiftUI's memory grows each time.
+            settingsClosed = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+                guard let self, let w = settings else { return }
+                settingsFrame = w.frame; settings = nil
+                settingsClosed.map(NotificationCenter.default.removeObserver); settingsClosed = nil
+                DispatchQueue.main.async { w.contentViewController = nil }
+            }
         }
         settings?.makeKeyAndOrderFront(nil); if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
     }

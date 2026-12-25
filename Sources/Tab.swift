@@ -3,7 +3,7 @@ import WebKit
 
 struct SavedTab: Codable { var id: UUID; var url: String; var title: String; var pinned: Bool; var home: String?; var favorite: Bool?; var space: UUID?; var folder: String?; var stays: Bool? }
 struct SavedSpace: Codable { var id: UUID; var name: String; var icon: String; var last: UUID? }
-struct SavedState: Codable { var tabs: [SavedTab]; var selected: UUID?; var sidebarWidth: Double; var spaces: [SavedSpace]?; var space: UUID?; var closed: [SavedTab]? }
+struct SavedState: Codable { var tabs: [SavedTab]; var selected: UUID?; var sidebarWidth: Double; var spaces: [SavedSpace]?; var space: UUID?; var closed: [SavedTab]?; var recent: [UUID]? }
 
 /// WebKit hands back keys the page didn't claim, even ones it reacted to, and macOS beeps for those. Browsers stay quiet.
 final class PageView: WKWebView {
@@ -123,7 +123,18 @@ final class Tab: NSObject {
         c.userContentController = Scripts.shared.content
         c.preferences.isElementFullscreenEnabled = true
         c.preferences.setValue(true, forKey: "developerExtrasEnabled")   // "Inspect Element" in the page menu
+        Tab.smooth(c.preferences, UserDefaults.standard.bool(forKey: Tab.smoothPages))
         return c
+    }
+
+    static let smoothPages = "smoothPages"
+    /// WebKit draws page animations about 60 times a second, also on a 120 Hz screen, unless this private setting is off.
+    /// It counts for pages made afterwards.
+    static func smooth(_ p: WKPreferences, _ on: Bool) {
+        let list = NSSelectorFromString("_features"), key = NSSelectorFromString("key"), set = NSSelectorFromString("_setEnabled:forFeature:")
+        guard on, WKPreferences.responds(to: list), p.responds(to: set),
+              let f = (WKPreferences.perform(list)?.takeUnretainedValue() as? [NSObject])?.first(where: { $0.responds(to: key) && $0.perform(key)?.takeUnretainedValue() as? String == "PreferPageRenderingUpdatesNear60FPSEnabled" }) else { return }
+        unsafeBitCast(p.method(for: set), to: (@convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void).self)(p, set, false, f)
     }
 
     var saved: SavedTab { SavedTab(id: id, url: url.absoluteString, title: title, pinned: pinned, home: home?.absoluteString, favorite: favorite, folder: folder, stays: stays ? true : nil) }
